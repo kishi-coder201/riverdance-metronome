@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>リバーダンス練習メトロノーム</title>
+<meta name="claude:search" content="吹奏楽版リバーダンスの楽譜に合わせて、小節ごとの拍子とテンポの変化を自動でたどる練習用メトロノーム。練習番号や小節番号から再生し、区間ループ、テンポの割合調整、カウントイン、8分音符の細分化ができる。7/8や9/8、12/8などの変拍子を拍のまとまりごとに点で表示する。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f7f4,#06180f);--panel:light-dark(#ffffff,#0d2a1c);--ink:light-dark(#0c1f15,#eaf6ef);--mute:light-dark(#4d6659,#9bbcaa);--em:#00a86b;--em2:light-dark(#007a4e,#38d99a);--hot:#ff5a36;--line:light-dark(#d5e3da,#1e4532)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;padding:0 14px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--em2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:760px;margin:0 auto;padding:12px 14px 40px}
+</style>
+</head>
+<body>
+<main>
+<style>
+#stage{background:#0a3a26;color:#fff;border-radius:22px;padding:18px 18px 20px;position:relative;overflow:hidden}
+#stage h1{font-size:15px;margin:0;font-weight:700;opacity:.8;letter-spacing:.02em}
+.row1{display:flex;align-items:flex-end;gap:14px;margin-top:6px;flex-wrap:wrap}
+#letter{font-size:clamp(56px,16vw,96px);font-weight:900;line-height:1;width:1.15em;height:1.15em;display:grid;place-items:center;border:4px solid #fff;border-radius:14px}
+#letter.none{opacity:.25}
+.mbox small{display:block;font-size:13px;opacity:.75}
+#meas{font-size:clamp(56px,16vw,96px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.sig{margin-left:auto;text-align:right}
+#sig{font-size:clamp(34px,9vw,52px);font-weight:900;line-height:1}
+#tempo{font-size:15px;opacity:.85}
+#dots{display:flex;flex-wrap:wrap;gap:16px;margin:18px 0 4px;min-height:44px;align-items:center}
+.g{display:flex;gap:6px}
+.d{width:clamp(22px,6vw,34px);height:clamp(22px,6vw,34px);border-radius:50%;background:rgba(255,255,255,.16);transition:background .05s}
+.d.h{background:rgba(255,255,255,.4)}
+.d.on{background:#38d99a}.d.on.h{background:#fff}
+.d.on.b1{background:var(--hot)}
+#note{font-size:14px;min-height:21px;opacity:.85}
+#prog{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:10px;overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:#38d99a}
+</style>
+<section id="stage" aria-live="off">
+  <h1>リバーダンス（建部知弘 編）練習メトロノーム</h1>
+  <div class="row1">
+    <div id="letter" class="none">–</div>
+    <div class="mbox"><small>小節</small><div id="meas">1</div></div>
+    <div class="sig"><div id="sig">6/8</div><div id="tempo">♪=126</div></div>
+  </div>
+  <div id="dots"></div>
+  <div id="note">▶で再生。練習番号を選ぶとそこから始まります。</div>
+  <div id="prog"><i></i></div>
+</section>
+
+<style>
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px}
+#play{min-height:64px;font-size:22px;background:var(--em);color:#fff;border:0}
+#play.stop{background:var(--hot)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.box h2{font-size:15px;margin:0 0 10px}
+.pct{display:flex;align-items:center;gap:10px}
+.pct output{font-size:28px;font-weight:900;width:3.6em;text-align:center;font-variant-numeric:tabular-nums}
+.pct input{flex:1}
+input[type=range]{accent-color:var(--em);height:44px}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.presets button{flex:1;min-width:56px;font-size:14px}
+#marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+#marks button{padding:2px 4px;line-height:1.15;font-size:18px}
+#marks button small{display:block;font-size:12px;color:var(--mute);font-weight:500}
+#marks button.sel{background:var(--em);color:#fff;border-color:var(--em)}
+#marks button.sel small{color:#e6fff3}
+.rng{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.rng label{display:flex;align-items:center;gap:6px}
+.rng input[type=number]{width:5.2em;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+.tg input{width:20px;height:20px;accent-color:var(--em)}
+.zl{display:grid;gap:8px}
+.zr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+.zr b{display:block;font-size:15px}.zr span{font-size:13px;color:var(--mute)}
+.zr div.n{display:flex;align-items:center;gap:4px}
+.zr input{width:4.4em;min-height:44px;font-size:18px;text-align:center;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.zr button{width:44px;padding:0}
+.vol{display:flex;align-items:center;gap:10px}.vol input{flex:1}
+.fine{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<div class="ctl">
+  <button id="play">▶ 再生</button>
+  <button id="back" title="1小節もどる">⟲ 頭から</button>
+</div>
+
+<section class="box">
+  <h2>テンポ（楽譜の指定に対する割合）</h2>
+  <div class="pct"><button id="pm">−</button><input type="range" id="pct" min="40" max="120" step="1" value="100"><button id="pp">＋</button><output id="pcto">100%</output></div>
+  <div class="presets" id="pre"></div>
+</section>
+
+<section class="box">
+  <h2>どこから練習する？</h2>
+  <div id="marks"></div>
+  <div class="rng">
+    <label>開始 <input type="number" id="from" min="1" max="189" value="1">小節</label>
+    <label><input type="checkbox" id="loopOn"> ループ 〜 <input type="number" id="to" min="1" max="189" value="9">小節</label>
+  </div>
+</section>
+
+<section class="box">
+  <h2>設定</h2>
+  <div class="tg">
+    <label><input type="checkbox" id="ci" checked>カウント2小節</label>
+    <label><input type="checkbox" id="sub">8分音符も鳴らす</label>
+    <label><input type="checkbox" id="rit" checked>riten.を反映</label>
+    <label><input type="checkbox" id="rep" checked>繰り返しあり</label>
+  </div>
+  <div class="vol" style="margin-top:12px"><span>音量</span><input type="range" id="vol" min="0" max="100" value="80"></div>
+</section>
+
+<section class="box">
+  <h2>各部分のテンポ（100%のとき）</h2>
+  <div class="zl" id="zones"></div>
+  <p class="fine">「Freely」「with Motion」「Tempo I」は楽譜に数字がないので目安の値です。合奏で決めたテンポに直してください（この端末に保存されます）。</p>
+  <p class="fine">音が出ないとき：音量ボタンで音量を上げてから、もう一度▶を押してください。</p>
+</section>
+</main>
+
+<script>
+{
+// ---- 楽譜データ（スコアから読み取り）----
+const Z={
+ free:{name:'Freely / Tempo I',where:'1〜9, B 18〜25',u:'♪',per:1,def:126},
+ mot:{name:'with Motion',where:'A 10〜17, C 26〜33',u:'♪',per:1,def:152},
+ d:{name:'D〜 9/8',where:'34〜73（指定 ♩.=112）',u:'♩.',per:3,def:112},
+ lf:{name:'A Little Faster 4/4',where:'74〜95（指定 ♩=118）',u:'♩',per:2,def:118},
+ dt:{name:'Double time',where:'96〜189（指定 ♩.=148, ♪=♪）',u:'♩.',per:3,def:148}
+};
+const SIG={'6/8':[3,3],'7/8':[2,2,3],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2]};
+const M=[];// index = 小節番号
+const set=(a,b,sig,z,extra={})=>{for(let m=a;m<=b;m++)M[m]={m,sig,z,...extra}};
+const seq=(start,sigs,z)=>sigs.forEach((s,i)=>M[start+i]={m:start+i,sig:s,z});
+seq(1,['6/8','7/8','6/8','4/4','4/4','7/8','6/8','4/4','4/4'],'free');
+seq(10,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
+seq(18,['7/8','6/8','4/4','4/4','7/8','6/8','4/4','4/4'],'free');
+seq(26,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
+set(34,73,'9/8','d');set(74,95,'4/4','lf');
+const ph=(a)=>seq(a,['6/8','4/4','6/8','4/4','6/8','4/4'],'dt');
+const tail=(a)=>seq(a,['6/8','6/8','2/4'],'dt');
+ph(96);tail(102);ph(105);tail(111);ph(114);tail(120);ph(123);tail(129);ph(132);tail(138);ph(141);tail(147);
+set(150,189,'12/8','dt');
+M[1].note='冒頭はフェルマータあり（自由に）';
+[16,17,32,33].forEach(m=>M[m].rit=true);
+const LET={10:'A',18:'B',26:'C',34:'D',42:'E',50:'F',58:'G',66:'H',78:'I',86:'J',96:'K',105:'L',123:'M',132:'N',154:'O',162:'P',170:'Q',178:'R'};
+for(const k in LET)M[k].letter=LET[k];
+const NOTE={10:'with Motion',18:'Tempo I',26:'with Motion',34:'♩.=112',74:'A Little Faster ♩=118',96:'Double time ♩.=148（ここから繰り返し）',123:'ここから繰り返し',150:'12/8',184:'poco a poco cresc.'};
+for(const k in NOTE)M[k].note=NOTE[k];
+M[104].note='繰り返し記号 → K へ';M[131].note='繰り返し記号 → M へ';
+M[16].note='riten.';M[32].note='riten.';
+const LAST=189;
+
+// ---- 保存 ----
+const LS='rd-metro-v1';let S={};
+try{S=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+S.z=S.z||{};
+const zt=k=>S.z[k]??Z[k].def;
+
+// ---- 演奏順（繰り返し展開）----
+function order(rep){
+ const o=[];const push=(a,b)=>{for(let m=a;m<=b;m++)o.push(m)};
+ push(1,104);if(rep)push(96,104);push(105,131);if(rep)push(123,131);push(132,LAST);return o;
+}
+
+// ---- 要素 ----
+const $=id=>document.getElementById(id);
+const els={letter:$('letter'),meas:$('meas'),sig:$('sig'),tempo:$('tempo'),dots:$('dots'),note:$('note'),prog:$('prog').firstElementChild};
+
+// テンポ割合
+const pct=$('pct');
+const setPct=v=>{v=Math.max(40,Math.min(120,v));pct.value=v;$('pcto').textContent=v+'%';S.pct=v;save()};
+setPct(S.pct||100);
+pct.oninput=()=>setPct(+pct.value);
+$('pm').onclick=()=>setPct(+pct.value-5);$('pp').onclick=()=>setPct(+pct.value+5);
+$('pre').innerHTML=[60,70,80,90,100].map(v=>`<button data-v="${v}">${v}%</button>`).join('');
+$('pre').onclick=e=>{const b=e.target.closest('button');if(b)setPct(+b.dataset.v)};
+
+// 練習番号ボタン
+const MK=[[1,'冒頭'],...Object.entries(LET).map(([m,l])=>[+m,l]),[74,'74'],[150,'150']].sort((a,b)=>a[0]-b[0]);
+$('marks').innerHTML=MK.map(([m,l])=>`<button data-m="${m}">${l}<small>${m}小節</small></button>`).join('');
+const from=$('from'),to=$('to'),loopOn=$('loopOn');
+function markSel(){for(const b of $('marks').children)b.classList.toggle('sel',+b.dataset.m===+from.value)}
+function nextMarkEnd(m){const n=MK.find(x=>x[0]>m);return n?n[0]-1:LAST}
+$('marks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;from.value=m;to.value=nextMarkEnd(m);markSel();S.from=m;S.to=+to.value;save();if(playing){stop();start()}else preview(m)};
+from.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+from.value||1)));from.value=v;if(+to.value<v)to.value=v;markSel();S.from=v;save();if(!playing)preview(v)};
+to.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+to.value||1)));if(v<+from.value)v=+from.value;to.value=v;S.to=v;save()};
+loopOn.onchange=()=>{S.loop=loopOn.checked;save()};
+if(S.from){from.value=S.from}if(S.to){to.value=S.to}loopOn.checked=!!S.loop;markSel();
+
+// 設定
+for(const id of ['ci','sub','rit','rep']){const el=$(id);if(S[id]!==undefined)el.checked=S[id];el.onchange=()=>{S[id]=el.checked;save()}}
+const vol=$('vol');if(S.vol!==undefined)vol.value=S.vol;vol.oninput=()=>{S.vol=+vol.value;save();if(master)master.gain.value=(+vol.value/100)**1.5};
+
+// テンポ区分
+function drawZones(){
+ $('zones').innerHTML=Object.entries(Z).map(([k,z])=>`<div class="zr"><div><b>${z.name}</b><span>${z.where}</span></div><div class="n"><button data-k="${k}" data-d="-2">−</button><span>${z.u}=</span><input type="number" inputmode="numeric" data-k="${k}" value="${zt(k)}"><button data-k="${k}" data-d="2">＋</button></div></div>`).join('');
+}
+drawZones();
+$('zones').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.z[k]=Math.max(20,Math.min(300,zt(k)+ +b.dataset.d));save();drawZones()};
+$('zones').onchange=e=>{const i=e.target;if(i.tagName!=='INPUT')return;const v=Math.round(+i.value);if(v>=20&&v<=300){S.z[i.dataset.k]=v;save()}drawZones()};
+
+// ---- 表示 ----
+function dots(sig,cur,isCount){
+ let i=0;
+ els.dots.innerHTML=SIG[sig].map(n=>{let s='<div class="g">';for(let j=0;j<n;j++,i++){const head=j===0;s+=`<div class="d${head?' h':''}${i===cur?' on':''}${i===cur&&i===0?' b1':''}"></div>`}return s+'</div>'}).join('');
+}
+function show(bar,eighth,isCount,target){
+ const b=M[bar];
+ const lb=isCount?M[target]:b;els.letter.textContent=lb.letter||'–';els.letter.classList.toggle('none',!lb.letter);
+ els.meas.textContent=isCount?'カウント':bar;
+ els.meas.style.fontSize=isCount?'clamp(34px,10vw,56px)':'';
+ els.sig.textContent=b.sig;
+ const z=Z[b.z];els.tempo.textContent=`${z.u}=${Math.round(zt(b.z)*(+pct.value)/100)}`+(+pct.value!==100?`（${pct.value}%）`:'');
+ els.note.textContent=isCount?`カウント ${isCount}/2（${bar}小節と同じ拍子）→ ${target}小節から入ります`:(b.note||'');
+ els.prog.style.width=(bar/LAST*100)+'%';
+ dots(b.sig,eighth,isCount);
+}
+function preview(m){show(m,-1,false)}
+preview(+from.value);
+
+// ---- 音 ----
+let ac=null,master=null;
+// iPhoneのマナーモードでも鳴るよう、無音の<audio>をループ再生して「メディア再生」扱いにする
+let keep=null;
+function silentWav(){
+ const sr=8000,n=sr/2,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+ const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,(i%2?1:-1),true);
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function initAudio(){
+ if(stale||(ac&&(ac.state==='closed'||ac.state==='interrupted')))rebuildAudio();
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ try{
+  if(!keep){keep=document.createElement('audio');keep.src=silentWav();keep.loop=true;keep.setAttribute('playsinline','');keep.setAttribute('webkit-playsinline','');keep.preload='auto'}
+  const pr=keep.play();if(pr&&pr.catch)pr.catch(()=>{});
+ }catch(e){}
+ if(!ac){
+  ac=new (window.AudioContext||window.webkitAudioContext)();
+  master=ac.createGain();master.gain.value=(+vol.value/100)**1.5;master.connect(ac.destination);
+ }
+ if(ac.state!=='running'){try{ac.resume()}catch(e){}}
+ const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0);
+}
+// スリープや別アプリから戻ったら、音の仕組みを作り直す（iPhoneはスリープ後に古いものが鳴らなくなるため）
+let stale=false;
+function markStale(){stale=true;if(playing)stop();}
+function rebuildAudio(){
+ try{ac&&ac.close()}catch(e){}ac=null;master=null;
+ try{if(keep){keep.pause();keep.removeAttribute('src');keep.load()}}catch(e){}keep=null;stale=false;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)markStale()});
+addEventListener('pagehide',markStale);
+addEventListener('pageshow',e=>{if(e.persisted)stale=true});
+function click(t,level){
+ // level 3:小節頭 2:拍頭 1:8分
+ const f={3:1760,2:1100,1:800}[level],g={3:1,2:.7,1:.28}[level];
+ const o=ac.createOscillator(),e=ac.createGain();
+ o.type=level===3?'square':'triangle';o.frequency.value=f;
+ e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g*(level===3?.5:1),t+.002);e.gain.exponentialRampToValueAtTime(.0001,t+(level===1?.03:.06));
+ o.connect(e);e.connect(master);o.start(t);o.stop(t+.08);
+}
+
+// ---- スケジューラ ----
+let playing=false,timer=null,queue=[],list=[],pos=0,eighth=0,nextT=0,countIn=0,cBar=1,raf=0,wake=null;
+function eighthDur(bar,e){
+ const b=M[bar];let bpm=zt(b.z)*Z[b.z].per*(+pct.value/100);
+ if(b.rit&&$('rit').checked&&!countIn){
+  const len=x=>SIG[M[x].sig].reduce((a,c)=>a+c,0);
+  const first=M[bar-1]&&M[bar-1].rit?bar-1:bar;
+  const done=(first===bar?0:len(first))+e;
+  const span=len(first)+(M[first+1]&&M[first+1].rit?len(first+1):0);
+  bpm*=1-.3*(done/span);
+ }
+ return 60/bpm;
+}
+function heads(sig){const h=[];let i=0;for(const n of SIG[sig]){h.push(i);i+=n}return h}
+function buildList(){
+ const o=order($('rep').checked),f=+from.value;let i=o.indexOf(f);if(i<0)i=0;
+ if(loopOn.checked){const t=+to.value;let j=i;while(j<o.length&&o[j]!==t)j++;return o.slice(i,Math.min(j,o.length-1)+1)}
+ return o.slice(i);
+}
+function sched(){
+ while(nextT<ac.currentTime+.12){
+  const bar=countIn?cBar:list[pos],b=M[bar],len=SIG[b.sig].reduce((a,c)=>a+c,0),hs=heads(b.sig);
+  const lv=eighth===0?3:hs.includes(eighth)?2:1;
+  if(lv>1||$('sub').checked)click(nextT,countIn&&lv===3?2:lv);
+  queue.push({t:nextT,bar,e:eighth,c:countIn?3-countIn:0,tg:list[pos]});
+  nextT+=eighthDur(bar,eighth);
+  eighth++;
+  if(eighth>=len){eighth=0;
+   if(countIn){countIn--}else{pos++;
+    if(pos>=list.length){if(loopOn.checked){pos=0}else{queue.push({t:nextT,end:true});stopSched();return}}}
+  }
+ }
+}
+function stopSched(){clearInterval(timer);timer=null}
+function frame(){
+ const now=ac.currentTime;let cur=null;
+ while(queue.length&&queue[0].t<=now)cur=queue.shift();
+ if(cur){if(cur.end){stop(true);return}show(cur.bar,cur.e,cur.c,cur.tg)}
+ raf=requestAnimationFrame(frame);
+}
+async function start(){
+ initAudio();
+ if(ac.state!=='running'){try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,400))])}catch(e){}}
+ if(ac.state!=='running'){rebuildAudio();initAudio();try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,400))])}catch(e){}}
+ if(ac.state!=='running'){els.note.textContent='音が出せませんでした。もう一度▶を押してください';$('play').textContent='▶ 再生';return}
+list=buildList();pos=0;eighth=0;countIn=$('ci').checked?2:0;cBar=list[0]>1?list[0]-1:list[0];queue=[];
+ nextT=ac.currentTime+.1;playing=true;
+ $('play').textContent='■ 停止';$('play').classList.add('stop');
+ sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);
+ try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+}
+function stop(ended){
+ playing=false;stopSched();cancelAnimationFrame(raf);queue=[];
+ $('play').textContent='▶ 再生';$('play').classList.remove('stop');
+ try{wake&&wake.release()}catch(e){}wake=null;try{keep&&keep.pause()}catch(e){}
+ if(ended){els.note.textContent='おわり（189小節）';dots(M[LAST].sig,-1)}else preview(+from.value);
+}
+$('play').onclick=()=>playing?stop():start();
+$('back').onclick=()=>{if(playing){stop();start()}else preview(+from.value)};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();playing?stop():start()}});
+}
+</script>
+</body>
+</html>
