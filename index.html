@@ -47,7 +47,7 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 40px}
   <div class="row1">
     <div id="letter" class="none">–</div>
     <div class="mbox"><small>小節</small><div id="meas">1</div></div>
-    <div class="sig"><div id="sig">6/8</div><div id="tempo">♪=126</div></div>
+    <div class="sig"><div id="sig">12/8</div><div id="tempo">♪=126</div></div>
   </div>
   <div id="dots"></div>
   <div id="note">▶で再生。練習番号を選ぶとそこから始まります。</div>
@@ -135,13 +135,13 @@ const Z={
  lf:{name:'A Little Faster 4/4',where:'74〜95（指定 ♩=118）',u:'♩',per:2,def:118},
  dt:{name:'Double time',where:'96〜189（指定 ♩.=148, ♪=♪）',u:'♩.',per:3,def:148}
 };
-const SIG={'6/8':[3,3],'7/8':[2,2,3],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2]};
+const SIG={'6/8':[3,3],'7/8':[2,2,3],'7/8:322':[3,2,2],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2]};
 const M=[];// index = 小節番号
 const set=(a,b,sig,z,extra={})=>{for(let m=a;m<=b;m++)M[m]={m,sig,z,...extra}};
 const seq=(start,sigs,z)=>sigs.forEach((s,i)=>M[start+i]={m:start+i,sig:s,z});
-seq(1,['6/8','7/8','6/8','4/4','4/4','7/8','6/8','4/4','4/4'],'free');
+seq(1,['12/8','7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
 seq(10,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
-seq(18,['7/8','6/8','4/4','4/4','7/8','6/8','4/4','4/4'],'free');
+seq(18,['7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
 seq(26,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
 set(34,73,'9/8','d');set(74,95,'4/4','lf');
 const ph=(a)=>seq(a,['6/8','4/4','6/8','4/4','6/8','4/4'],'dt');
@@ -218,8 +218,8 @@ function show(bar,eighth,isCount,target){
  const lb=isCount?M[target]:b;els.letter.textContent=lb.letter||'–';els.letter.classList.toggle('none',!lb.letter);
  els.meas.textContent=isCount?'カウント':bar;
  els.meas.style.fontSize=isCount?'clamp(34px,10vw,56px)':'';
- els.sig.textContent=b.sig;
- const z=Z[b.z];els.tempo.textContent=`${z.u}=${Math.round(zt(b.z)*(+pct.value)/100)}`+(+pct.value!==100?`（${pct.value}%）`:'');
+ els.sig.textContent=b.sig.split(':')[0];
+ const z=Z[b.z];els.tempo.textContent=(b.sig.startsWith('7/8')?SIG[b.sig].join('+')+'　':'')+`${z.u}=${Math.round(zt(b.z)*(+pct.value)/100)}`+(+pct.value!==100?`（${pct.value}%）`:'');
  els.note.textContent=isCount?`カウント ${isCount}/2（${bar}小節と同じ拍子）→ ${target}小節から入ります`:(b.note||'');
  els.prog.style.width=(bar/LAST*100)+'%';
  dots(b.sig,eighth,isCount);
