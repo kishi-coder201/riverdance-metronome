@@ -180,7 +180,7 @@ const pct=$('pct');
 const setPct=v=>{v=Math.max(40,Math.min(120,v));pct.value=v;$('pcto').textContent=v+'%';S.pct=v;save()};
 setPct(S.pct||100);
 pct.oninput=()=>setPct(+pct.value);
-$('pm').onclick=()=>setPct(+pct.value-5);$('pp').onclick=()=>setPct(+pct.value+5);
+$('pm').onclick=()=>setPct(+pct.value-1);$('pp').onclick=()=>setPct(+pct.value+1);
 $('pre').innerHTML=[60,70,80,90,100].map(v=>`<button data-v="${v}">${v}%</button>`).join('');
 $('pre').onclick=e=>{const b=e.target.closest('button');if(b)setPct(+b.dataset.v)};
 
