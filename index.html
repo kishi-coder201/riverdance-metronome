@@ -138,7 +138,6 @@ input[type=range]{accent-color:var(--em);height:44px}
 // 指でつまむ・2回たたくで拡大しないようにする
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-{let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<350&&!e.target.closest('input'))e.preventDefault();last=n},{passive:false})}
 // ---- 楽譜データ（スコアから読み取り）----
 const SIG={'6/8':[3,3],'7/8':[2,2,3],'7/8:322':[3,2,2],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2],'2/2':[2,2]};
 function mkSong(f){const M=[];const set=(a,b,sig,z)=>{for(let m=a;m<=b;m++)M[m]={m,sig,z}};const seq=(st,sigs,z)=>sigs.forEach((x,i)=>M[st+i]={m:st+i,sig:x,z});const o=f(M,set,seq);for(const k in o.LET)M[k].letter=o.LET[k];for(const k in (o.NOTE||{}))M[k].note=o.NOTE[k];o.M=M;o.MK=[[1,'冒頭'],...Object.entries(o.LET).map(([m,l])=>[+m,l]),...(o.extra||[]).map(m=>[m,''+m])].sort((x,y)=>x[0]-y[0]);return o}
