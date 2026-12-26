@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>リバーダンス練習メトロノーム</title>
-<meta name="claude:search" content="吹奏楽版リバーダンスの楽譜に合わせて、小節ごとの拍子とテンポの変化を自動でたどる練習用メトロノーム。練習番号や小節番号から再生し、区間ループ、テンポの割合調整、カウントイン、8分音符の細分化ができる。7/8や9/8、12/8などの変拍子を拍のまとまりごとに点で表示する。">
+<title>練習メトロノーム（リバーダンス・平和への行列）</title>
+<meta name="claude:search" content="吹奏楽の「リバーダンス」と「平和への行列」の楽譜に合わせて、小節ごとの拍子とテンポの変化を自動でたどる練習用メトロノーム。曲名ボタンで曲を切り替え、練習番号や小節番号から再生し、区間ループ、テンポの割合調整、カウントイン、細かい拍のクリックができる。変拍子は拍のまとまりごとに点で表示する。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -42,8 +42,14 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 40px}
 #prog{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:10px;overflow:hidden}
 #prog i{display:block;height:100%;width:0;background:#38d99a}
 </style>
+<style>
+#songs{display:flex;gap:8px;margin-bottom:10px}
+#songs button{flex:1;font-size:17px}
+#songs button[aria-pressed=true]{background:var(--em);color:#fff;border-color:var(--em)}
+</style>
+<nav id="songs" aria-label="曲を選ぶ"></nav>
 <section id="stage" aria-live="off">
-  <h1>リバーダンス（建部知弘 編）練習メトロノーム</h1>
+  <h1 id="ttl">リバーダンス（建部知弘 編）練習メトロノーム</h1>
   <div class="row1">
     <div id="letter" class="none">–</div>
     <div class="mbox"><small>小節</small><div id="meas">1</div></div>
@@ -76,6 +82,7 @@ input[type=range]{accent-color:var(--em);height:44px}
 .rng input[type=number]{width:5.2em;min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
 .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+.tg label[hidden]{display:none}
 .tg input{width:20px;height:20px;accent-color:var(--em)}
 .zl{display:grid;gap:8px}
 .zr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
@@ -110,9 +117,9 @@ input[type=range]{accent-color:var(--em);height:44px}
   <h2>設定</h2>
   <div class="tg">
     <label><input type="checkbox" id="ci" checked>カウント2小節</label>
-    <label><input type="checkbox" id="sub" checked>8分音符も鳴らす</label>
-    <label><input type="checkbox" id="rit" checked>riten.を反映</label>
-    <label><input type="checkbox" id="rep" checked>繰り返しあり</label>
+    <label><input type="checkbox" id="sub" checked><span id="subT">8分音符も鳴らす</span></label>
+    <label id="ritL"><input type="checkbox" id="rit" checked>riten.を反映</label>
+    <label id="repL"><input type="checkbox" id="rep" checked>繰り返しあり</label>
   </div>
   <div class="vol" style="margin-top:12px"><span>音量</span><input type="range" id="vol" min="0" max="100" value="80"></div>
 </section>
@@ -120,7 +127,7 @@ input[type=range]{accent-color:var(--em);height:44px}
 <section class="box">
   <h2>各部分のテンポ（100%のとき）</h2>
   <div class="zl" id="zones"></div>
-  <p class="fine">「Freely」「with Motion」「Tempo I」は楽譜に数字がないので目安の値です。合奏で決めたテンポに直してください（この端末に保存されます）。</p>
+  <p class="fine" id="fine1"></p>
   <p class="fine">音が出ないとき：音量ボタンで音量を上げてから、もう一度▶を押してください。</p>
 </section>
 </main>
@@ -128,48 +135,53 @@ input[type=range]{accent-color:var(--em);height:44px}
 <script>
 {
 // ---- 楽譜データ（スコアから読み取り）----
-const Z={
- free:{name:'Freely / Tempo I',where:'1〜9, B 18〜25',u:'♪',per:1,def:126},
- mot:{name:'with Motion',where:'A 10〜17, C 26〜33',u:'♪',per:1,def:152},
- d:{name:'D〜 9/8',where:'34〜73（指定 ♩.=112）',u:'♩.',per:3,def:112},
- lf:{name:'A Little Faster 4/4',where:'74〜95（指定 ♩=118）',u:'♩',per:2,def:118},
- dt:{name:'Double time',where:'96〜189（指定 ♩.=148, ♪=♪）',u:'♩.',per:3,def:148}
+const SIG={'6/8':[3,3],'7/8':[2,2,3],'7/8:322':[3,2,2],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2],'2/2':[2,2]};
+function mkSong(f){const M=[];const set=(a,b,sig,z)=>{for(let m=a;m<=b;m++)M[m]={m,sig,z}};const seq=(st,sigs,z)=>sigs.forEach((x,i)=>M[st+i]={m:st+i,sig:x,z});const o=f(M,set,seq);for(const k in o.LET)M[k].letter=o.LET[k];for(const k in (o.NOTE||{}))M[k].note=o.NOTE[k];o.M=M;o.MK=[[1,'冒頭'],...Object.entries(o.LET).map(([m,l])=>[+m,l]),...(o.extra||[]).map(m=>[m,''+m])].sort((x,y)=>x[0]-y[0]);return o}
+const SONGS={
+ rd:mkSong((M,set,seq)=>{
+  seq(1,['9/8','7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
+  seq(10,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
+  seq(18,['7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
+  seq(26,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
+  set(34,73,'9/8','d');set(74,95,'4/4','lf');
+  const ph=a=>seq(a,['6/8','4/4','6/8','4/4','6/8','4/4'],'dt'),tail=a=>seq(a,['6/8','6/8','2/4'],'dt');
+  ph(96);tail(102);ph(105);tail(111);ph(114);tail(120);ph(123);tail(129);ph(132);tail(138);ph(141);tail(147);
+  set(150,189,'12/8','dt');
+  [16,17,32,33].forEach(m=>M[m].rit=true);
+  return {title:'リバーダンス',sub:'建部知弘 編',LAST:189,rit:true,rep:true,pulse:'8分音符',
+   fine:'「Freely」「with Motion」「Tempo I」は楽譜に数字がないので目安の値です。合奏で決めたテンポに直してください（この端末に保存されます）。',
+   Z:{free:{name:'Freely / Tempo I',where:'1〜9, B 18〜25',u:'♪',per:1,def:126},
+    mot:{name:'with Motion',where:'A 10〜17, C 26〜33',u:'♪',per:1,def:152},
+    d:{name:'D〜 9/8',where:'34〜73（指定 ♩.=112）',u:'♩.',per:3,def:112},
+    lf:{name:'A Little Faster 4/4',where:'74〜95（指定 ♩=118）',u:'♩',per:2,def:118},
+    dt:{name:'Double time',where:'96〜189（指定 ♩.=148, ♪=♪）',u:'♩.',per:3,def:148}},
+   LET:{10:'A',18:'B',26:'C',34:'D',42:'E',50:'F',58:'G',66:'H',78:'I',86:'J',96:'K',105:'L',123:'M',132:'N',154:'O',162:'P',170:'Q',178:'R'},
+   extra:[74,150],
+   NOTE:{1:'冒頭はフェルマータあり（自由に）',10:'with Motion',16:'riten.',18:'Tempo I',26:'with Motion',32:'riten.',34:'♩.=112',74:'A Little Faster ♩=118',96:'Double time ♩.=148（ここから繰り返し）',104:'繰り返し記号 → K へ',123:'ここから繰り返し',131:'繰り返し記号 → M へ',150:'12/8',184:'poco a poco cresc.'},
+   order(rep){const o=[],push=(a,b)=>{for(let m=a;m<=b;m++)o.push(m)};push(1,104);if(rep)push(96,104);push(105,131);if(rep)push(123,131);push(132,189);return o}};
+ }),
+ hw:mkSong((M,set,seq)=>{
+  set(1,206,'2/2','en');
+  return {title:'平和への行列',sub:'戸田顕 作曲・原典版',LAST:206,pulse:'4分音符',
+   fine:'楽譜の指定は「Energico 2分音符=104 ca.」で、最後まで2/2拍子・同じテンポです。作曲者は「指定のテンポを厳守する必要はない」と書いているので、合奏で決めたテンポに直してください（この端末に保存されます）。',
+   Z:{en:{name:'Energico',where:'1〜206（指定 2分音符=104 ca.）',u:'2分音符',per:2,def:104}},
+   LET:{14:'A',21:'B',30:'C',38:'D',46:'E',56:'F',64:'G',72:'H',80:'I',88:'J',96:'K',104:'L',112:'M',120:'N',128:'O',136:'P',144:'Q',152:'R',160:'S',172:'T',178:'U',186:'V',196:'W'},
+   NOTE:{1:'Energico 2分音符=104 ca.',152:'ここから変ホ長調（♭3つ）',206:'おわり'},
+   order(){const o=[];for(let m=1;m<=206;m++)o.push(m);return o}};
+ })
 };
-const SIG={'6/8':[3,3],'7/8':[2,2,3],'7/8:322':[3,2,2],'9/8':[3,3,3],'12/8':[3,3,3,3],'4/4':[2,2,2,2],'2/4':[2,2]};
-const M=[];// index = 小節番号
-const set=(a,b,sig,z,extra={})=>{for(let m=a;m<=b;m++)M[m]={m,sig,z,...extra}};
-const seq=(start,sigs,z)=>sigs.forEach((s,i)=>M[start+i]={m:start+i,sig:s,z});
-seq(1,['9/8','7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
-seq(10,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
-seq(18,['7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
-seq(26,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
-set(34,73,'9/8','d');set(74,95,'4/4','lf');
-const ph=(a)=>seq(a,['6/8','4/4','6/8','4/4','6/8','4/4'],'dt');
-const tail=(a)=>seq(a,['6/8','6/8','2/4'],'dt');
-ph(96);tail(102);ph(105);tail(111);ph(114);tail(120);ph(123);tail(129);ph(132);tail(138);ph(141);tail(147);
-set(150,189,'12/8','dt');
-M[1].note='冒頭はフェルマータあり（自由に）';
-[16,17,32,33].forEach(m=>M[m].rit=true);
-const LET={10:'A',18:'B',26:'C',34:'D',42:'E',50:'F',58:'G',66:'H',78:'I',86:'J',96:'K',105:'L',123:'M',132:'N',154:'O',162:'P',170:'Q',178:'R'};
-for(const k in LET)M[k].letter=LET[k];
-const NOTE={10:'with Motion',18:'Tempo I',26:'with Motion',34:'♩.=112',74:'A Little Faster ♩=118',96:'Double time ♩.=148（ここから繰り返し）',123:'ここから繰り返し',150:'12/8',184:'poco a poco cresc.'};
-for(const k in NOTE)M[k].note=NOTE[k];
-M[104].note='繰り返し記号 → K へ';M[131].note='繰り返し記号 → M へ';
-M[16].note='riten.';M[32].note='riten.';
-const LAST=189;
+let song,Z,M,LAST,MK;
 
 // ---- 保存 ----
 const LS='rd-metro-v1';let S={};
 try{S=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
-S.z=S.z||{};
-const zt=k=>S.z[k]??Z[k].def;
-
-// ---- 演奏順（繰り返し展開）----
-function order(rep){
- const o=[];const push=(a,b)=>{for(let m=a;m<=b;m++)o.push(m)};
- push(1,104);if(rep)push(96,104);push(105,131);if(rep)push(123,131);push(132,LAST);return o;
-}
+// 以前の保存（リバーダンスだけのころ）を曲ごとの形に移す
+S.songs=S.songs||{};
+if(!S.songs.rd){S.songs.rd={z:S.z||{},from:S.from,to:S.to,loop:S.loop}}
+const SS=()=>S.songs[S.song]||(S.songs[S.song]={z:{}});
+const zt=k=>SS().z[k]??Z[k].def;
+function order(rep){return song.order(rep)}
 
 // ---- 要素 ----
 const $=id=>document.getElementById(id);
@@ -185,16 +197,30 @@ $('pre').innerHTML=[60,70,80,90,100].map(v=>`<button data-v="${v}">${v}%</button
 $('pre').onclick=e=>{const b=e.target.closest('button');if(b)setPct(+b.dataset.v)};
 
 // 練習番号ボタン
-const MK=[[1,'冒頭'],...Object.entries(LET).map(([m,l])=>[+m,l]),[74,'74'],[150,'150']].sort((a,b)=>a[0]-b[0]);
-$('marks').innerHTML=MK.map(([m,l])=>`<button data-m="${m}">${l}<small>${m}小節</small></button>`).join('');
 const from=$('from'),to=$('to'),loopOn=$('loopOn');
 function markSel(){for(const b of $('marks').children)b.classList.toggle('sel',+b.dataset.m===+from.value)}
 function nextMarkEnd(m){const n=MK.find(x=>x[0]>m);return n?n[0]-1:LAST}
-$('marks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;from.value=m;to.value=nextMarkEnd(m);markSel();S.from=m;S.to=+to.value;save();if(playing){stop();start()}else preview(m)};
-from.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+from.value||1)));from.value=v;if(+to.value<v)to.value=v;markSel();S.from=v;save();if(!playing)preview(v)};
-to.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+to.value||1)));if(v<+from.value)v=+from.value;to.value=v;S.to=v;save()};
-loopOn.onchange=()=>{S.loop=loopOn.checked;save()};
-if(S.from){from.value=S.from}if(S.to){to.value=S.to}loopOn.checked=!!S.loop;markSel();
+$('marks').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;from.value=m;to.value=nextMarkEnd(m);markSel();SS().from=m;SS().to=+to.value;save();if(playing){stop();start()}else preview(m)};
+from.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+from.value||1)));from.value=v;if(+to.value<v)to.value=v;markSel();SS().from=v;save();if(!playing)preview(v)};
+to.onchange=()=>{let v=Math.max(1,Math.min(LAST,Math.round(+to.value||1)));if(v<+from.value)v=+from.value;to.value=v;SS().to=v;save()};
+loopOn.onchange=()=>{SS().loop=loopOn.checked;save()};
+function loadSong(id){
+ if(!SONGS[id])id='rd';
+ try{if(playing)stop()}catch(e){}
+ S.song=id;save();song=SONGS[id];({Z,M,LAST,MK}=song);
+ for(const b of $('songs').children)b.setAttribute('aria-pressed',b.dataset.s===id);
+ $('ttl').textContent=`${song.title}（${song.sub}）練習メトロノーム`;
+ document.title=`${song.title} 練習メトロノーム`;
+ $('marks').innerHTML=MK.map(([m,l])=>`<button data-m="${m}">${l}<small>${m}小節</small></button>`).join('');
+ from.max=to.max=LAST;const st=SS();
+ from.value=st.from||1;to.value=st.to||nextMarkEnd(+from.value);loopOn.checked=!!st.loop;markSel();
+ $('ritL').hidden=!song.rit;$('repL').hidden=!song.rep;
+ $('subT').textContent=song.pulse+'も鳴らす';
+ $('fine1').textContent=song.fine;
+ drawZones();preview(+from.value);
+}
+$('songs').innerHTML=Object.entries(SONGS).map(([k,v])=>`<button data-s="${k}">${v.title}</button>`).join('');
+$('songs').onclick=e=>{const b=e.target.closest('button');if(b)loadSong(b.dataset.s)};
 
 // 設定
 for(const id of ['ci','sub','rit','rep']){const el=$(id);if(S[id]!==undefined)el.checked=S[id];el.onchange=()=>{S[id]=el.checked;save()}}
@@ -204,9 +230,8 @@ const vol=$('vol');if(S.vol!==undefined)vol.value=S.vol;vol.oninput=()=>{S.vol=+
 function drawZones(){
  $('zones').innerHTML=Object.entries(Z).map(([k,z])=>`<div class="zr"><div><b>${z.name}</b><span>${z.where}</span></div><div class="n"><button data-k="${k}" data-d="-2">−</button><span>${z.u}=</span><input type="number" inputmode="numeric" data-k="${k}" value="${zt(k)}"><button data-k="${k}" data-d="2">＋</button></div></div>`).join('');
 }
-drawZones();
-$('zones').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.z[k]=Math.max(20,Math.min(300,zt(k)+ +b.dataset.d));save();drawZones()};
-$('zones').onchange=e=>{const i=e.target;if(i.tagName!=='INPUT')return;const v=Math.round(+i.value);if(v>=20&&v<=300){S.z[i.dataset.k]=v;save()}drawZones()};
+$('zones').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;SS().z[k]=Math.max(20,Math.min(300,zt(k)+ +b.dataset.d));save();drawZones()};
+$('zones').onchange=e=>{const i=e.target;if(i.tagName!=='INPUT')return;const v=Math.round(+i.value);if(v>=20&&v<=300){SS().z[i.dataset.k]=v;save()}drawZones()};
 
 // ---- 表示 ----
 function dots(sig,cur,isCount){
@@ -225,7 +250,8 @@ function show(bar,eighth,isCount,target){
  dots(b.sig,eighth,isCount);
 }
 function preview(m){show(m,-1,false)}
-preview(+from.value);
+
+loadSong(S.song||'rd');
 
 // ---- 音 ----
 let ac=null,master=null;
@@ -276,7 +302,7 @@ function click(t,level){
 let playing=false,timer=null,queue=[],list=[],pos=0,eighth=0,nextT=0,countIn=0,cBar=1,raf=0,wake=null;
 function eighthDur(bar,e){
  const b=M[bar];let bpm=zt(b.z)*Z[b.z].per*(+pct.value/100);
- if(b.rit&&$('rit').checked&&!countIn){
+ if(b.rit&&song.rit&&$('rit').checked&&!countIn){
   const len=x=>SIG[M[x].sig].reduce((a,c)=>a+c,0);
   const first=M[bar-1]&&M[bar-1].rit?bar-1:bar;
   const done=(first===bar?0:len(first))+e;
@@ -287,7 +313,7 @@ function eighthDur(bar,e){
 }
 function heads(sig){const h=[];let i=0;for(const n of SIG[sig]){h.push(i);i+=n}return h}
 function buildList(){
- const o=order($('rep').checked),f=+from.value;let i=o.indexOf(f);if(i<0)i=0;
+ const o=order(!song.rep||$('rep').checked),f=+from.value;let i=o.indexOf(f);if(i<0)i=0;
  if(loopOn.checked){const t=+to.value;let j=i;while(j<o.length&&o[j]!==t)j++;return o.slice(i,Math.min(j,o.length-1)+1)}
  return o.slice(i);
 }
@@ -327,7 +353,7 @@ function stop(ended){
  playing=false;stopSched();cancelAnimationFrame(raf);queue=[];
  $('play').textContent='▶ 再生';$('play').classList.remove('stop');
  try{wake&&wake.release()}catch(e){}wake=null;try{keep&&keep.pause()}catch(e){}
- if(ended){els.note.textContent='おわり（189小節）';dots(M[LAST].sig,-1)}else preview(+from.value);
+ if(ended){els.note.textContent=`おわり（${LAST}小節）`;dots(M[LAST].sig,-1)}else preview(+from.value);
 }
 $('play').onclick=()=>playing?stop():start();
 $('back').onclick=()=>{if(playing){stop();start()}else preview(+from.value)};
