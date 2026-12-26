@@ -11,7 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f7f4,#06180f);--panel:light-dark(#ffffff,#0d2a1c);--ink:light-dark(#0c1f15,#eaf6ef);--mute:light-dark(#4d6659,#9bbcaa);--em:#00a86b;--em2:light-dark(#007a4e,#38d99a);--hot:#ff5a36;--line:light-dark(#d5e3da,#1e4532)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}*{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}
+*{touch-action:manipulation}html,body{-webkit-text-size-adjust:100%}*{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;padding:0 14px;font-weight:700}
@@ -196,7 +196,15 @@ const pct=$('pct');
 const setPct=v=>{v=Math.max(40,Math.min(120,v));pct.value=v;$('pcto').textContent=v+'%';S.pct=v;save()};
 setPct(S.pct||100);
 pct.oninput=()=>setPct(+pct.value);
-$('pm').onclick=()=>setPct(+pct.value-1);$('pp').onclick=()=>setPct(+pct.value+1);
+// 指で連打しても拡大しないよう、タッチで直接反応させる（長押しで連続）
+let lastTouch=0;
+function tap(el,fn,hold){
+ let t1=0,t2=0;const end=()=>{clearTimeout(t1);clearInterval(t2)};
+ el.addEventListener('touchstart',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();lastTouch=Date.now();fn(b);if(hold){end();t1=setTimeout(()=>{t2=setInterval(()=>fn(b),90)},450)}},{passive:false});
+ el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
+ el.addEventListener('click',e=>{if(Date.now()-lastTouch<800)return;const b=e.target.closest('button');if(b)fn(b)});
+}
+tap($('pm'),()=>setPct(+pct.value-1),true);tap($('pp'),()=>setPct(+pct.value+1),true);
 $('pre').innerHTML=[60,70,80,90,100].map(v=>`<button data-v="${v}">${v}%</button>`).join('');
 $('pre').onclick=e=>{const b=e.target.closest('button');if(b)setPct(+b.dataset.v)};
 
@@ -234,7 +242,7 @@ const vol=$('vol');if(S.vol!==undefined)vol.value=S.vol;vol.oninput=()=>{S.vol=+
 function drawZones(){
  $('zones').innerHTML=Object.entries(Z).map(([k,z])=>`<div class="zr"><div><b>${z.name}</b><span>${z.where}</span></div><div class="n"><button data-k="${k}" data-d="-2">−</button><span>${z.u}=</span><input type="number" inputmode="numeric" data-k="${k}" value="${zt(k)}"><button data-k="${k}" data-d="2">＋</button></div></div>`).join('');
 }
-$('zones').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;SS().z[k]=Math.max(20,Math.min(300,zt(k)+ +b.dataset.d));save();drawZones()};
+tap($('zones'),b=>{const k=b.dataset.k;SS().z[k]=Math.max(20,Math.min(300,zt(k)+ +b.dataset.d));save();drawZones()},false);
 $('zones').onchange=e=>{const i=e.target;if(i.tagName!=='INPUT')return;const v=Math.round(+i.value);if(v>=20&&v<=300){SS().z[i.dataset.k]=v;save()}drawZones()};
 
 // ---- 表示 ----
