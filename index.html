@@ -47,7 +47,7 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 40px}
   <div class="row1">
     <div id="letter" class="none">–</div>
     <div class="mbox"><small>小節</small><div id="meas">1</div></div>
-    <div class="sig"><div id="sig">12/8</div><div id="tempo">♪=126</div></div>
+    <div class="sig"><div id="sig">9/8</div><div id="tempo">♪=126</div></div>
   </div>
   <div id="dots"></div>
   <div id="note">▶で再生。練習番号を選ぶとそこから始まります。</div>
@@ -139,7 +139,7 @@ const SIG={'6/8':[3,3],'7/8':[2,2,3],'7/8:322':[3,2,2],'9/8':[3,3,3],'12/8':[3,3
 const M=[];// index = 小節番号
 const set=(a,b,sig,z,extra={})=>{for(let m=a;m<=b;m++)M[m]={m,sig,z,...extra}};
 const seq=(start,sigs,z)=>sigs.forEach((s,i)=>M[start+i]={m:start+i,sig:s,z});
-seq(1,['12/8','7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
+seq(1,['9/8','7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
 seq(10,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
 seq(18,['7/8:322','6/8','4/4','4/4','7/8:322','6/8','4/4','4/4'],'free');
 seq(26,['7/8','7/8','7/8','4/4','7/8','6/8','4/4','4/4'],'mot');
